@@ -8,7 +8,7 @@ export type TrackSummary = { key: number; title: string; kind: TrackKind; locati
 export type TrackOption = { key: number; label: string; notes?: number; playable: boolean; guitar: boolean };
 export type TrackQuery = { song: string; track: number };
 export type OpenCommand = { name: 'open' } & (
-  { files: LocalFile[]; directory: boolean } | { handle: FileSystemDirectoryHandle }
+  { files: LocalFile[]; directory: boolean } | { handle: FileSystemDirectoryHandle } | { url: string }
 );
 export type Command = OpenCommand
   | { name: 'tracks'; song: string }

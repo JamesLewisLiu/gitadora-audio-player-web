@@ -15,11 +15,25 @@
           <label class="sr-only" for="language" data-t="language"></label>
           <select id="language"></select>
           <button type="button" id="open-files" data-t="files">ファイルを開く</button>
+          <button type="button" id="open-online" data-t="online">URL を開く</button>
           <button type="button" id="open-folder" class="primary" data-t="folder">ゲームフォルダーを選択</button>
           <input id="files" type="file" accept=".ifs,.bin,.sq3,.va3" multiple hidden>
           <input id="folder" type="file" webkitdirectory multiple hidden>
         </div>
       </header>
+      <dialog id="online-dialog" aria-labelledby="online-heading">
+        <form id="online-form">
+          <h2 id="online-heading" data-t="online">URL を開く</h2>
+          <label for="online-url" data-t="onlineUrl"></label>
+          <input id="online-url" type="url" required autofocus inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="online-help online-error">
+          <p id="online-help"><span data-t="onlineHelp"></span> <a href="https://github.com/JamesLewisLiu/gitadora-audio-player-web#http-or-no-cors" target="_blank" rel="noopener noreferrer" data-t="onlineBridge"></a></p>
+          <p id="online-error" role="status" hidden></p>
+          <div class="dialog-actions">
+            <button type="button" id="cancel-online" data-t="cancel"></button>
+            <button type="submit" class="primary" data-t="open"></button>
+          </div>
+        </form>
+      </dialog>
       <main class="workspace">
         <aside class="library" aria-labelledby="library-heading">
           <div class="panel-heading"><h2 id="library-heading" data-t="library">曲ライブラリ</h2><span id="song-count"></span></div>

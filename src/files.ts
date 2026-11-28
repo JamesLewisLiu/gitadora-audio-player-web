@@ -1,6 +1,7 @@
 export const errorCodes = [
   'noFiles', 'noTracks', 'range', 'invalidIfs', 'invalidKbin', 'invalidBgm',
-  'invalidBank', 'invalidChart', 'invalidAudio', 'noSamples', 'missingParts', 'readError', 'audioError'
+  'invalidBank', 'invalidChart', 'invalidAudio', 'noSamples', 'missingParts', 'readError', 'audioError',
+  'onlineReadError', 'onlineListing', 'onlineRange'
 ] as const;
 export type ErrorCode = typeof errorCodes[number];
 
@@ -9,15 +10,61 @@ export class PlayerError extends Error {
 }
 
 export type LocalFile = { name: string; path: string; blob: Blob };
-export type Asset = { file: LocalFile; name: string; offset: number; size: number };
-export const loose = (file: LocalFile): Asset => ({ file, name: file.name, offset: 0, size: file.blob.size });
+export type OnlineFile = { name: string; path: string; url: string; size: number };
+export type SourceFile = LocalFile | OnlineFile;
+export type Asset = { file: SourceFile; name: string; offset: number; size: number };
+const sizeOf = (file: SourceFile) => 'blob' in file ? file.blob.size : file.size;
+export const loose = (file: SourceFile): Asset => ({ file, name: file.name, offset: 0, size: sizeOf(file) });
 export const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
+export async function fetchOnline(url: string, headers: HeadersInit, timeout = 30_000) {
+  try {
+    return await fetch(url, { headers, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(timeout) });
+  } catch { throw new PlayerError('onlineReadError'); }
+}
+
+export async function fetchRange(url: string, start: number, length: number) {
+  const end = start + length - 1;
+  const response = await fetchOnline(url, { Range: `bytes=${start}-${end}` }, length > 64 * 1024 ? 120_000 : 30_000);
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(response.headers.get('Content-Range') ?? '');
+  const total = match ? Number(match[3]) : 0;
+  if (response.status !== 206 || !match || Number(match[1]) !== start || Number(match[2]) !== end ||
+    !Number.isSafeInteger(total) || total <= end || !response.body) {
+    await response.body?.cancel();
+    throw new PlayerError(response.ok || response.status === 416 ? 'onlineRange' : 'onlineReadError');
+  }
+  return { body: response.body, total };
+}
+
+async function readFile(file: SourceFile, offset: number, length: number): Promise<Uint8Array<ArrayBuffer>> {
+  if ('blob' in file) return new Uint8Array(await file.blob.slice(offset, offset + length).arrayBuffer());
+  const bytes = new Uint8Array(length);
+  if (!length) return bytes;
+  const { body, total } = await fetchRange(file.url, offset, length);
+  if (total !== file.size) { await body.cancel(); throw new PlayerError('onlineRange'); }
+  const reader = body.getReader();
+  let written = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.length > length - written) throw new PlayerError('onlineRange');
+      bytes.set(value, written);
+      written += value.length;
+    }
+    if (written !== length) throw new PlayerError('onlineRange');
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error instanceof PlayerError ? error : new PlayerError('onlineReadError');
+  } finally { reader.releaseLock(); }
+  return bytes;
+}
+
 export async function read(asset: Asset): Promise<Uint8Array<ArrayBuffer>> {
-  const { blob } = asset.file;
-  if (asset.offset < 0 || asset.size < 0 || asset.size > 64 * 1024 * 1024 || asset.size > blob.size - asset.offset)
+  if (asset.offset < 0 || asset.size < 0 || asset.size > 64 * 1024 * 1024 || asset.size > sizeOf(asset.file) - asset.offset)
     throw new PlayerError('range');
-  const data = new Uint8Array(await blob.slice(asset.offset, asset.offset + asset.size).arrayBuffer());
+  const data = await readFile(asset.file, asset.offset, asset.size);
   if (data.length !== asset.size) throw new PlayerError('readError');
   return data;
 }
@@ -32,9 +79,9 @@ export function has(bytes: Uint8Array, offset: number, magic: string): boolean {
   return true;
 }
 
-export async function isPlaceholder(file: LocalFile) {
-  if (file.blob.size !== 1024) return false;
-  const data = view(new Uint8Array(await file.blob.slice(0, 8).arrayBuffer()));
+export async function isPlaceholder(file: SourceFile) {
+  if (sizeOf(file) !== 1024) return false;
+  const data = view(await readFile(file, 0, 8));
   return data.getBigUint64(0) === 0x3249085723890457n;
 }
 
@@ -112,19 +159,20 @@ export function walkKbin(bytes: Uint8Array, visit: (entry: Entry, depth: number,
   throw invalid();
 }
 
-export async function members(file: LocalFile): Promise<Asset[]> {
-  const header = new Uint8Array(await file.blob.slice(0, 20).arrayBuffer());
+export async function members(file: SourceFile): Promise<Asset[]> {
+  const size = sizeOf(file);
+  const header = await readFile(file, 0, Math.min(20, size));
   const head = view(header);
   if (header.length < 20 || head.getUint32(0) !== 0x6cad8f89 ||
     (header[4] ^ header[6]) !== 255 || (header[5] ^ header[7]) !== 255) throw new PlayerError('invalidIfs');
   const start = head.getUint16(4) > 1 ? 36 : 20;
   const payload = head.getInt32(16);
-  if (payload <= start || payload > Math.min(16 * 1024 * 1024, file.blob.size)) throw new PlayerError('range');
-  const dir = new Uint8Array(await file.blob.slice(start, payload).arrayBuffer());
+  if (payload <= start || payload > Math.min(16 * 1024 * 1024, size)) throw new PlayerError('range');
+  const dir = await readFile(file, start, payload - start);
   const data = view(dir), stack: string[] = [], result: Asset[] = [];
   let pending: Asset | undefined, level = 0;
   function add(asset: Asset) {
-    if (asset.offset < payload || asset.size < 0 || asset.size > file.blob.size - asset.offset)
+    if (asset.offset < payload || asset.size < 0 || asset.size > size - asset.offset)
       throw new PlayerError('range');
     result.push(asset);
   }

@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "online": "node scripts/online.mjs",
     "test": "node --experimental-transform-types --disable-warning=ExperimentalWarning --test tests/*.test.ts"
   },
   "dependencies": { "saxes": "6.0.0" },

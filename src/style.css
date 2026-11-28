@@ -81,6 +81,13 @@ button.primary:hover:not(:disabled) { background: #a9eed8; }
 .brand strong { font-size: 24px; letter-spacing: .03em; color: var(--accent); }
 .brand span, .panel-heading span, #track-count, .footer { color: var(--muted); }
 .header-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+dialog { width: min(450px, calc(100% - 24px)); padding: 20px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+dialog::backdrop { background: #060910b8; }
+dialog form { display: grid; gap: 10px; }
+dialog input { width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; background: var(--well); border: 1px solid var(--border); border-radius: 7px; }
+dialog p { margin: 0; color: var(--muted); line-height: 1.55; }
+dialog a, #online-error { color: var(--accent); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .workspace { display: grid; grid-template-columns: minmax(220px, 25%) minmax(0, 1fr); gap: 14px; }
 .library, .player { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); min-width: 0; }
 .library { display: flex; flex-direction: column; padding: 14px; gap: 12px; }

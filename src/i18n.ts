@@ -4,7 +4,15 @@ export const languages = [
 export type Language = typeof languages[number][0];
 
 const ja = {
-  title: 'GITADORA オーディオプレーヤー', subtitle: 'ローカルオーディオプレーヤー', language: '言語',
+  title: 'GITADORA オーディオプレーヤー', subtitle: 'オーディオプレーヤー', language: '言語',
+  online: 'URL を開く', onlineUrl: 'ファイルまたはフォルダーの URL', open: '開く', cancel: 'キャンセル',
+  onlineHelp: 'HTTPS と CORS に対応した URL を入力してください。', onlineBridge: 'HTTP または CORS 非対応の場合',
+  invalidOnlineUrl: '有効な HTTP または HTTPS の URL を入力してください。',
+  onlineHttp: 'このページから HTTP のデータは読めません。ローカル中継を使用してください。',
+  onlineReadError: 'URL にアクセスできません。接続、URL、CORS 設定を確認してください。',
+  onlineListing: 'このフォルダーは JSON の一覧に対応していません。ファイルの URL を指定してください。',
+  onlineRange: 'サーバーはバイト範囲と Content-Range ヘッダーを提供する必要があります。',
+  onlineNote: '必要なデータをオンラインの配信元から読み込みます。',
   folder: 'ゲームフォルダーを選択', files: 'ファイルを開く', library: '曲ライブラリ', search: '曲名・曲番号で検索',
   songCount: '{0} 曲', trackCount: '{0} トラック', tracks: 'トラック', selectSong: '曲を選択してください',
   selectTrack: 'トラックを選択してください', landing: '本体データを選択', landingDetail: 'contents や data フォルダー、または IFS・BIN・SQ3・VA3 を開けます。',
@@ -33,7 +41,15 @@ const ja = {
 type Key = keyof typeof ja;
 type Messages = Record<Key, string>;
 const en: Messages = {
-  title: 'GITADORA Audio Player', subtitle: 'Local audio player', language: 'Language',
+  title: 'GITADORA Audio Player', subtitle: 'Audio player', language: 'Language',
+  online: 'Open URL', onlineUrl: 'File or folder URL', open: 'Open', cancel: 'Cancel',
+  onlineHelp: 'Enter an HTTPS URL with CORS enabled.', onlineBridge: 'HTTP or no CORS?',
+  invalidOnlineUrl: 'Enter a valid HTTP or HTTPS URL.',
+  onlineHttp: 'This page cannot read HTTP sources directly. Use the local bridge.',
+  onlineReadError: 'Could not reach the source. Check the connection, URL, and CORS settings.',
+  onlineListing: 'The folder does not provide a JSON listing. Try a direct file URL.',
+  onlineRange: 'The source must support byte ranges and expose the Content-Range header.',
+  onlineNote: 'The player fetches the data it needs from the online source.',
   folder: 'Choose game folder', files: 'Open files', library: 'Song library', search: 'Search song title or ID',
   songCount: '{0} songs', trackCount: '{0} tracks', tracks: 'Tracks', selectSong: 'Select a song',
   selectTrack: 'Select a track', landing: 'Open your game data', landingDetail: 'Choose a contents or data folder, or open IFS, BIN, SQ3, and VA3 files.',
@@ -59,7 +75,15 @@ const en: Messages = {
   unsupportedPlayback: 'Audio playback is unavailable in this browser. You can still save WAV files.'
 };
 const ko: Messages = {
-  title: 'GITADORA 오디오 플레이어', subtitle: '로컬 오디오 플레이어', language: '언어',
+  title: 'GITADORA 오디오 플레이어', subtitle: '오디오 플레이어', language: '언어',
+  online: 'URL 열기', onlineUrl: '파일 또는 폴더 URL', open: '열기', cancel: '취소',
+  onlineHelp: 'CORS를 허용하는 HTTPS URL을 입력하세요.', onlineBridge: 'HTTP 또는 CORS 미지원',
+  invalidOnlineUrl: '유효한 HTTP 또는 HTTPS URL을 입력하세요.',
+  onlineHttp: '이 페이지에서는 HTTP 주소를 직접 읽을 수 없습니다. 로컬 중계를 사용하세요.',
+  onlineReadError: '데이터에 접근할 수 없습니다. 연결, URL, CORS 설정을 확인하세요.',
+  onlineListing: '폴더가 JSON 목록을 제공하지 않습니다. 파일 URL을 입력하세요.',
+  onlineRange: '서버에서 바이트 범위와 Content-Range 헤더를 제공해야 합니다.',
+  onlineNote: '필요한 데이터를 온라인 원본에서 읽습니다.',
   folder: '게임 폴더 선택', files: '파일 열기', library: '곡 라이브러리', search: '곡 제목 또는 번호 검색',
   songCount: '{0}곡', trackCount: '트랙 {0}개', tracks: '트랙', selectSong: '곡을 선택하세요',
   selectTrack: '트랙을 선택하세요', landing: '게임 데이터 열기', landingDetail: 'contents 또는 data 폴더나 IFS, BIN, SQ3, VA3 파일을 선택하세요.',
@@ -85,7 +109,15 @@ const ko: Messages = {
   unsupportedPlayback: '이 브라우저에서는 오디오를 재생할 수 없습니다. WAV 파일은 저장할 수 있습니다.'
 };
 const simplified: Messages = {
-  title: 'GITADORA 音频播放器', subtitle: '本地音频播放器', language: '语言',
+  title: 'GITADORA 音频播放器', subtitle: '音频播放器', language: '语言',
+  online: '打开网址', onlineUrl: '文件或目录网址', open: '打开', cancel: '取消',
+  onlineHelp: '输入支持 CORS 的 HTTPS 网址。', onlineBridge: '仅支持 HTTP 或未开启 CORS？',
+  invalidOnlineUrl: '请输入有效的 HTTP 或 HTTPS 网址。',
+  onlineHttp: '当前页面无法直接读取 HTTP 数据，请使用本机转接。',
+  onlineReadError: '无法访问数据源，请检查网络、网址和 CORS 设置。',
+  onlineListing: '目录没有提供 JSON 列表，请尝试输入单个文件的网址。',
+  onlineRange: '服务器需要支持按字节范围读取，并提供 Content-Range 响应头。',
+  onlineNote: '播放器按需从在线地址读取数据。',
   folder: '选择游戏目录', files: '打开文件', library: '曲库', search: '搜索曲名或曲号',
   songCount: '{0} 首', trackCount: '{0} 条音轨', tracks: '音轨', selectSong: '请选择曲目',
   selectTrack: '请选择音轨', landing: '打开游戏数据', landingDetail: '选择 contents 或 data 目录，也可以打开 IFS、BIN、SQ3 和 VA3。',
@@ -111,7 +143,15 @@ const simplified: Messages = {
   unsupportedPlayback: '此浏览器无法播放音频，仍可导出 WAV。'
 };
 const traditional: Messages = {
-  title: 'GITADORA 音訊播放器', subtitle: '本機音訊播放器', language: '語言',
+  title: 'GITADORA 音訊播放器', subtitle: '音訊播放器', language: '語言',
+  online: '開啟網址', onlineUrl: '檔案或資料夾網址', open: '開啟', cancel: '取消',
+  onlineHelp: '輸入允許 CORS 的 HTTPS 網址。', onlineBridge: '僅支援 HTTP 或未開啟 CORS？',
+  invalidOnlineUrl: '請輸入有效的 HTTP 或 HTTPS 網址。',
+  onlineHttp: '目前頁面無法直接讀取 HTTP 來源，請使用本機轉接。',
+  onlineReadError: '無法存取資料來源，請檢查網路、網址與 CORS 設定。',
+  onlineListing: '資料夾未提供 JSON 清單，請嘗試輸入單一檔案網址。',
+  onlineRange: '伺服器必須支援位元組範圍，並提供 Content-Range 回應標頭。',
+  onlineNote: '播放器按需從線上來源讀取資料。',
   folder: '選擇遊戲資料夾', files: '開啟檔案', library: '曲庫', search: '搜尋曲名或曲號',
   songCount: '{0} 首', trackCount: '{0} 條音軌', tracks: '音軌', selectSong: '請選擇曲目',
   selectTrack: '請選擇音軌', landing: '開啟遊戲資料', landingDetail: '選擇 contents 或 data 資料夾，也可以開啟 IFS、BIN、SQ3 和 VA3。',

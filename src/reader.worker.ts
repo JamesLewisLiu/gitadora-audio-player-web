@@ -5,6 +5,7 @@ import { PlayerError, read } from './files.ts';
 import type { Asset } from './files.ts';
 import { canMix, catalog, chartMix, tracksFor } from './library.ts';
 import type { Song, Tracks } from './library.ts';
+import { collectOnline } from './online.ts';
 import type { Command, Query, Reply, Results } from './protocol.ts';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -58,7 +59,8 @@ function peaks(pcm: Pcm) {
 
 async function handle(command: Command): Promise<Results[keyof Results]> {
   if (command.name === 'open') {
-    const list = 'handle' in command ? await catalog(await collectDirectory(command.handle), true)
+    const list = 'url' in command ? await catalog(...await collectOnline(command.url))
+      : 'handle' in command ? await catalog(await collectDirectory(command.handle), true)
       : await catalog(command.files, command.directory);
     songs = new Map(list.map(song => [song.key, song]));
     selected = sampleBank = sheet = undefined;

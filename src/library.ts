@@ -1,6 +1,6 @@
 import { SaxesParser } from 'saxes';
 import { basename, isPlaceholder, loose, members, PlayerError, read, view, walkKbin } from './files.ts';
-import type { Asset, LocalFile } from './files.ts';
+import type { Asset, SourceFile } from './files.ts';
 
 export type Part = 0 | 1 | 2;
 export type BankKey = 'd' | 'g';
@@ -11,7 +11,7 @@ export type Song = {
   code?: string;
   title: string;
   category?: 'system' | 'enjoy';
-  files: LocalFile[];
+  files: SourceFile[];
   drumDefaults?: Asset;
 };
 export type Track = { key: number; title: string; kind: TrackKind; asset: Asset; parts?: Part[] };
@@ -26,7 +26,7 @@ export const pack = /^m(\d{1,9})_(bgm|seq|seq-p0)\.ifs$/i;
 const looseSong = /^(?:[gd](\d{1,9})\.sq3|spu(\d{1,9})[gd]\.va3|bgm(\d{1,9})[a-z_]+\.bin|i(\d{1,9})(?:gf|dm)\.bin)$/i;
 export const audioExtension = /\.(bin|va3|sq3)$/i;
 const pathOrder = (a: string, b: string) => a.toLowerCase().localeCompare(b.toLowerCase(), 'en');
-const split = (file: LocalFile) => /_seq-p0\.ifs$/i.test(file.name);
+const split = (file: SourceFile) => /_seq-p0\.ifs$/i.test(file.name);
 export const bankKey = (part: Part): BankKey => part === 0 ? 'd' : 'g';
 
 function titlesFrom(bytes: Uint8Array): Map<number, string> {
@@ -71,7 +71,7 @@ function titlesFrom(bytes: Uint8Array): Map<number, string> {
   return titles;
 }
 
-async function readTitles(files: Map<string, LocalFile>, root: string): Promise<Map<number, string>> {
+async function readTitles(files: Map<string, SourceFile>, root: string): Promise<Map<number, string>> {
   const titles = new Map<number, string>();
   const folder = root + 'product/xml/';
   const archive = files.get(folder + 'xml_data.ifs');
@@ -89,7 +89,7 @@ async function readTitles(files: Map<string, LocalFile>, root: string): Promise<
   return titles;
 }
 
-export async function catalog(input: LocalFile[], directory: boolean): Promise<Song[]> {
+export async function catalog(input: SourceFile[], directory: boolean): Promise<Song[]> {
   const files = new Map(input.map(file => [file.path.toLowerCase(), file]));
   const ifsPrefix = /^(.*?)(?:ifs_pack\/)/i;
   const root = directory ? [...files.keys()].find(key => ifsPrefix.test(key))?.match(ifsPrefix)?.[1] : undefined;
@@ -129,8 +129,8 @@ export async function catalog(input: LocalFile[], directory: boolean): Promise<S
   return songs;
 }
 
-async function filterPlaceholders(files: LocalFile[]): Promise<LocalFile[]> {
-  const result: LocalFile[] = [];
+async function filterPlaceholders(files: SourceFile[]): Promise<SourceFile[]> {
+  const result: SourceFile[] = [];
   for (let offset = 0; offset < files.length; offset += 32) {
     const batch = files.slice(offset, offset + 32);
     const excluded = await Promise.all(batch.map(file => /\.ifs$/i.test(file.name) && isPlaceholder(file)));

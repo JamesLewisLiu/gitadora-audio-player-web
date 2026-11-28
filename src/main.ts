@@ -4,6 +4,7 @@ import { effects } from './effects.ts';
 import type { Effect } from './effects.ts';
 import { isLanguage, languages, translate } from './i18n.ts';
 import type { Language, MessageKey } from './i18n.ts';
+import { onlineFileName, onlineUrl } from './online-address.ts';
 import type { Command, OpenCommand, Reply, Results, SongSummary, TrackOption, TrackSummary } from './protocol.ts';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -31,6 +32,7 @@ let songs: SongSummary[] = [], tracks: TrackSummary[] = [], options: TrackOption
 let song: SongSummary | undefined, track: TrackSummary | undefined, revision = 0;
 let loading: 'scanning' | 'loadingTracks' | 'loadingOptions' | undefined;
 let status: MessageKey | undefined, busy = false;
+let onlineSource = false;
 
 type Rendered = Results['render'] & { effect: Effect; wrong: number };
 let current: Rendered | undefined, buffered: AudioBuffer | undefined;
@@ -173,7 +175,7 @@ function applyLanguage() {
   for (const item of document.querySelectorAll<HTMLElement>('[data-aria]')) item.setAttribute('aria-label', t(item.dataset.aria as MessageKey));
   for (const item of document.querySelectorAll<HTMLElement>('[data-tip]')) item.title = t(item.dataset.tip as MessageKey);
   search.placeholder = t('search');
-  byId('local-note').textContent = t(readOnlyPicker ? 'local' : 'localFallback');
+  updateSourceNote();
   const currentEffect = effect.value;
   effect.replaceChildren(...effects.map(key => new Option(t(key), key)));
   effect.value = currentEffect || 'off';
@@ -183,6 +185,10 @@ function applyLanguage() {
     }
   }
   drawSongs(); drawTracks(); drawVariant(); updateHeading(); updateButtons(); updateStatus();
+}
+
+function updateSourceNote() {
+  byId('local-note').textContent = t(onlineSource ? 'onlineNote' : readOnlyPicker ? 'local' : 'localFallback');
 }
 
 function displayTime(seconds: number) {
@@ -268,6 +274,8 @@ async function openSource(command: OpenCommand) {
   resetWorker(); resetAudio();
   song = track = undefined;
   songs = []; tracks = []; options = []; busy = false;
+  onlineSource = 'url' in command;
+  updateSourceNote();
   search.value = ''; search.disabled = true;
   loading = status = 'scanning';
   drawSongs(); drawTracks(); drawVariant(); updateHeading(); updateButtons(); updateStatus();
@@ -398,6 +406,35 @@ function chooseInput(input: HTMLInputElement, directory: boolean) {
 }
 const fileInput = byId<HTMLInputElement>('files'), folderInput = byId<HTMLInputElement>('folder');
 const folderButton = byId<HTMLButtonElement>('open-folder');
+const onlineDialog = byId<HTMLDialogElement>('online-dialog');
+const onlineInput = byId<HTMLInputElement>('online-url');
+const onlineError = byId('online-error');
+function showOnlineDialog() {
+  onlineError.hidden = true;
+  onlineDialog.showModal();
+}
+byId('open-online').addEventListener('click', showOnlineDialog);
+byId('cancel-online').addEventListener('click', () => onlineDialog.close());
+onlineInput.addEventListener('input', () => { onlineError.hidden = true; });
+byId('online-form').addEventListener('submit', event => {
+  event.preventDefault();
+  let address: URL | undefined;
+  try {
+    const input = onlineUrl(onlineInput.value.trim());
+    onlineFileName(input);
+    address = input;
+  } catch { /* Show the translated error below. */ }
+  const reason = !address ? 'invalidOnlineUrl' :
+    address.protocol === 'http:' && address.origin !== location.origin ? 'onlineHttp' : undefined;
+  if (!address || reason) {
+    onlineError.textContent = t(reason ?? 'invalidOnlineUrl');
+    onlineError.hidden = false;
+    onlineInput.focus();
+    return;
+  }
+  onlineDialog.close();
+  void openSource({ name: 'open', url: address.href });
+});
 chooseInput(fileInput, false);
 chooseInput(folderInput, true);
 byId('open-files').addEventListener('click', () => fileInput.click());
@@ -420,6 +457,11 @@ language.addEventListener('change', () => {
   try { localStorage.setItem('locale', locale); } catch { /* Applying the selection still works. */ }
   applyLanguage();
 });
+const localOnlinePath = new URLSearchParams(location.search).get('online');
+if (location.hostname === '127.0.0.1' && localOnlinePath?.startsWith('/_online/')) {
+  onlineInput.value = new URL(localOnlinePath, location.origin).href;
+  showOnlineDialog();
+}
 songList.addEventListener('click', event => {
   const key = (event.target as HTMLElement).closest('button')?.dataset.key;
   const match = songs.find(item => item.key === key);
