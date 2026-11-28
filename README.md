@@ -1,6 +1,6 @@
 # GITADORA Audio Player
 
-[Open the player](https://jameslewisliu.github.io/gitadora-audio-player-web/)
+[Open the player](https://player.gitadora.xyz/)
 
 - **Local** — Choose a game folder or open IFS, BIN, SQ3, and VA3 files. The browser reads them on your device.
 - **Online** — Choose **Open URL** and enter a file or folder address. The source needs HTTPS, CORS, and HTTP byte ranges with `Content-Range` exposed. Folders need a Caddy-compatible JSON listing.
