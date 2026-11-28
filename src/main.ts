@@ -111,6 +111,11 @@ function span(text: string, className: string) {
   node.className = className; node.textContent = text;
   return node;
 }
+function songLabel(item: SongSummary) {
+  const label = span(songName(item), item.category ? 'label' : 'label song-title');
+  if (!item.category) label.lang = 'ja';
+  return label;
+}
 function markSelection(container: HTMLElement, key: string) {
   for (const item of container.querySelectorAll<HTMLButtonElement>('[data-key]')) {
     if (item.dataset.key === key) item.setAttribute('aria-current', 'true');
@@ -125,7 +130,7 @@ function drawSongs() {
     const entry = button('', 'entry');
     entry.dataset.key = item.key;
     if (item.code) entry.append(span(item.code, 'song-code'));
-    entry.append(span(songName(item), 'label'));
+    entry.append(songLabel(item));
     fragment.append(entry);
   }
   if (songs.length && !visible.length) fragment.append(span(t('emptySearch'), 'empty-list'));
@@ -156,8 +161,9 @@ function drawVariant() {
   byId('variant-label').textContent = t(track?.kind === 'va3' ? 'sample' : 'chart');
 }
 function updateHeading() {
-  byId('heading').textContent = song ? (song.code ? song.code + '  ' : '') + songName(song)
-    : t(loading === 'scanning' ? 'scanning' : songs.length ? 'selectSong' : 'landing');
+  const heading = byId('heading');
+  if (song) heading.replaceChildren(song.code ? song.code + '  ' : '', songLabel(song));
+  else heading.textContent = t(loading === 'scanning' ? 'scanning' : songs.length ? 'selectSong' : 'landing');
   byId('track-count').textContent = song ? t('trackCount', tracks.length) : songs.length ? '' : t('landingDetail');
 }
 function applyLanguage() {

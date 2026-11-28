@@ -1,3 +1,39 @@
+@font-face {
+  font-family: "Source Han Sans JP";
+  src: url("./fonts/SourceHanSansJP-VF.ttf.woff2") format("woff2");
+  font-weight: 250 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Han Sans KR";
+  src: url("./fonts/SourceHanSansKR-VF.ttf.woff2") format("woff2");
+  font-weight: 250 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Han Sans SC";
+  src: url("./fonts/SourceHanSansCN-VF.ttf.woff2") format("woff2");
+  font-weight: 250 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Han Sans TC";
+  src: url("./fonts/SourceHanSansTW-VF.ttf.woff2") format("woff2");
+  font-weight: 250 900;
+  font-display: swap;
+}
+
+/* The Japanese-default Adobe font covers characters outside the regional subsets. */
+@font-face {
+  font-family: "Source Han Sans JP Full";
+  src: url("./fonts/SourceHanSans-VF.ttf.woff2") format("woff2");
+  font-weight: 250 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --base: #11151d;
@@ -8,16 +44,23 @@
   --muted: #a1adbd;
   --accent: #81e5c4;
   --hover: #252f3e;
-  font-family: Inter, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Malgun Gothic", "Microsoft YaHei UI", system-ui, sans-serif;
+  --ui-font: "Source Han Sans JP";
+  font-family: var(--ui-font), "Source Han Sans JP Full", sans-serif;
   color: var(--text);
   background: var(--base);
   font-size: 14px;
 }
 
+:root:lang(ko) { --ui-font: "Source Han Sans KR"; }
+:root:lang(zh-Hans) { --ui-font: "Source Han Sans SC"; }
+:root:lang(zh-Hant) { --ui-font: "Source Han Sans TC"; }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
+/* Native selects measure every option, even while closed. */
+#language:not(:focus) { font-family: var(--ui-font), sans-serif; }
 button, select { cursor: pointer; }
 button:disabled, input:disabled, select:disabled { opacity: .44; cursor: default; }
 fieldset:disabled input, fieldset:disabled button { opacity: .44; cursor: default; }
@@ -58,6 +101,7 @@ h1 { font-size: clamp(20px, 2.6vw, 29px); margin: 0; line-height: 1.25; overflow
 .entry small { color: var(--muted); }
 .entry .kind { min-width: 44px; color: var(--accent); font-size: 11px; font-weight: 650; }
 .entry .song-code { color: var(--muted); font-variant-numeric: tabular-nums; }
+.song-title { font-family: "Source Han Sans JP", "Source Han Sans JP Full", sans-serif; }
 .empty-list { color: var(--muted); margin: 8px; }
 .variant-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
 .variant-row select, .effect select { padding-right: 20px; min-width: 0; }

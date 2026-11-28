@@ -2,6 +2,8 @@
 
 A browser player for local modern GITADORA (M32) audio files. The interface starts in Japanese, with English, Korean, Simplified Chinese, and Traditional Chinese available from the language menu.
 
+The site's fonts are unmodified [Adobe Source Han Sans 2.005R](https://github.com/adobe-fonts/source-han-sans/releases/tag/2.005R) WOFF2 files under the [SIL Open Font License](public/licenses/source-han-sans.txt). Japanese and English use the JP face, and Korean, Simplified Chinese, and Traditional Chinese use their respective regional faces. Song titles use the Japanese face across all interface languages.
+
 Choose a `contents` or `data` folder to browse its song library, or open one or more IFS, BIN, SQ3, and VA3 files. To render a chart opened as individual files, also select its backing track and VA3 bank. The player reads IFS members directly, including playable charts from supplemental sequence archives.
 
 On browsers that support the read-only directory picker, folder selection grants local read access. Other browsers use their built-in folder input, whose confirmation may say “Upload.” The player opens the returned files locally in a Web Worker.
