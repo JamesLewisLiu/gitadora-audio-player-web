@@ -17,16 +17,16 @@ const sizeOf = (file: SourceFile) => 'blob' in file ? file.blob.size : file.size
 export const loose = (file: SourceFile): Asset => ({ file, name: file.name, offset: 0, size: sizeOf(file) });
 export const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
-export async function fetchOnline(url: string, headers: HeadersInit, timeout = 30_000) {
+export async function fetchOnline(url: string, headers: HeadersInit) {
   try {
     return await fetch(url, { headers, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(timeout) });
+      signal: AbortSignal.timeout(30_000) });
   } catch { throw new PlayerError('onlineReadError'); }
 }
 
 export async function fetchRange(url: string, start: number, length: number) {
   const end = start + length - 1;
-  const response = await fetchOnline(url, { Range: `bytes=${start}-${end}` }, length > 64 * 1024 ? 120_000 : 30_000);
+  const response = await fetchOnline(url, { Range: `bytes=${start}-${end}` });
   const match = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(response.headers.get('Content-Range') ?? '');
   const total = match ? Number(match[3]) : 0;
   if (response.status !== 206 || !match || Number(match[1]) !== start || Number(match[2]) !== end ||
@@ -37,11 +37,8 @@ export async function fetchRange(url: string, start: number, length: number) {
   return { body: response.body, total };
 }
 
-async function readFile(file: SourceFile, offset: number, length: number): Promise<Uint8Array<ArrayBuffer>> {
-  if ('blob' in file) return new Uint8Array(await file.blob.slice(offset, offset + length).arrayBuffer());
-  const bytes = new Uint8Array(length);
-  if (!length) return bytes;
-  const { body, total } = await fetchRange(file.url, offset, length);
+async function readOnlineChunk(file: OnlineFile, offset: number, bytes: Uint8Array) {
+  const { body, total } = await fetchRange(file.url, offset, bytes.length);
   if (total !== file.size) { await body.cancel(); throw new PlayerError('onlineRange'); }
   const reader = body.getReader();
   let written = 0;
@@ -49,15 +46,35 @@ async function readFile(file: SourceFile, offset: number, length: number): Promi
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (value.length > length - written) throw new PlayerError('onlineRange');
+      if (value.length > bytes.length - written) throw new PlayerError('onlineRange');
       bytes.set(value, written);
       written += value.length;
     }
-    if (written !== length) throw new PlayerError('onlineRange');
+    if (written !== bytes.length) throw new PlayerError('onlineRange');
   } catch (error) {
     await reader.cancel().catch(() => {});
     throw error instanceof PlayerError ? error : new PlayerError('onlineReadError');
   } finally { reader.releaseLock(); }
+}
+
+async function readFile(file: SourceFile, offset: number, length: number): Promise<Uint8Array<ArrayBuffer>> {
+  if ('blob' in file) return new Uint8Array(await file.blob.slice(offset, offset + length).arrayBuffer());
+  const bytes = new Uint8Array(length);
+  const chunkSize = 512 * 1024;
+  let start = 0;
+  while (start < length) {
+    const pending: Promise<void>[] = [];
+    while (start < length && pending.length < 4) {
+      const chunk = bytes.subarray(start, start + chunkSize);
+      const position = offset + start;
+      pending.push(readOnlineChunk(file, position, chunk).catch(error => {
+        if (!(error instanceof PlayerError) || error.code !== 'onlineReadError') throw error;
+        return readOnlineChunk(file, position, chunk);
+      }));
+      start += chunk.length;
+    }
+    await Promise.all(pending);
+  }
   return bytes;
 }
 

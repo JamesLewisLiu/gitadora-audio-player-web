@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { decodeBgm, renderMix } from '../src/audio.ts';
-import { read } from '../src/files.ts';
+import { loose, read } from '../src/files.ts';
 import { catalog, tracksFor } from '../src/library.ts';
 import { collectOnline } from '../src/online.ts';
 import { bgm, input, packageFiles } from './fixtures.ts';
@@ -10,8 +10,9 @@ import { bgm, input, packageFiles } from './fixtures.ts';
 test('online catalog reads only the IFS ranges needed for the selected mix', async t => {
   const placeholder = new Uint8Array(1024);
   new DataView(placeholder.buffer).setBigUint64(0, 0x3249085723890457n);
+  const large = new Uint8Array(1_100_003).map((_, i) => i % 251);
   const fixtures = [...packageFiles(), input('contents/data/ifs_pack/d000/m0088_seq.ifs', placeholder),
-    input('contents/modules/unrelated.bin', new Uint8Array(32)), input('preview.bin', bgm())];
+    input('contents/modules/unrelated.bin', new Uint8Array(32)), input('preview.bin', bgm()), input('large.bin', large)];
   const files = new Map(await Promise.all(fixtures.map(async file =>
     ['/game/' + file.path, Buffer.from(await file.blob.arrayBuffer())] as const)));
   const requested: { path: string; range?: string }[] = [];
@@ -57,5 +58,9 @@ test('online catalog reads only the IFS ranges needed for the selected mix', asy
 
   const [single] = await catalog(...await collectOnline(origin + '/game/preview.bin'));
   assert.deepEqual(decodeBgm(await read((await tracksFor(single)).items[0].asset)), decodeBgm(bgm()));
+  const [[largeFile]] = await collectOnline(origin + '/game/large.bin');
+  assert.deepEqual(await read(loose(largeFile)), large);
+  assert.deepEqual(requested.filter(item => item.path.endsWith('/large.bin') && item.range !== 'bytes=0-0')
+    .map(item => item.range).sort(), ['bytes=0-524287', 'bytes=1048576-1100002', 'bytes=524288-1048575']);
   await assert.rejects(collectOnline(origin + '/ignored.bin'), { message: 'onlineRange' });
 });
