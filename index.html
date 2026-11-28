@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#11151d">
+    <title>GITADORA オーディオプレーヤー</title>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand"><strong>GITADORA</strong><span data-t="subtitle">ローカルオーディオプレーヤー</span></div>
+        <div class="header-actions">
+          <label class="sr-only" for="language" data-t="language"></label>
+          <select id="language"></select>
+          <button type="button" id="open-files" data-t="files">ファイルを開く</button>
+          <button type="button" id="open-folder" class="primary" data-t="folder">ゲームフォルダーを選択</button>
+          <input id="files" type="file" accept=".ifs,.bin,.sq3,.va3" multiple hidden>
+          <input id="folder" type="file" webkitdirectory multiple hidden>
+        </div>
+      </header>
+      <main class="workspace">
+        <aside class="library" aria-labelledby="library-heading">
+          <div class="panel-heading"><h2 id="library-heading" data-t="library">曲ライブラリ</h2><span id="song-count"></span></div>
+          <label class="sr-only" for="search" data-t="search"></label>
+          <input id="search" type="search" autocomplete="off" spellcheck="false" disabled>
+          <div id="song-list" class="scroll-list"></div>
+        </aside>
+        <section class="player" aria-labelledby="heading">
+          <div class="track-heading">
+            <h1 id="heading" data-t="landing">本体データを選択</h1>
+            <p id="track-count" data-t="landingDetail"></p>
+          </div>
+          <div id="track-list" class="scroll-list" data-aria="tracks"></div>
+          <div id="variant-row" class="variant-row" hidden>
+            <label id="variant-label" for="variant"></label>
+            <select id="variant"></select>
+          </div>
+          <div class="transport">
+            <div class="wave-panel"><canvas id="waveform" data-aria="waveform" role="img"></canvas></div>
+            <div class="timeline">
+              <output id="elapsed">0:00</output><input id="seek" type="range" min="0" max="1" step="any" value="0" data-aria="position" disabled><output id="duration">0:00</output>
+            </div>
+            <div class="control-bar">
+              <div class="transport-buttons">
+                <button type="button" id="play" class="primary" data-t="play" disabled>再生</button>
+                <button type="button" id="stop" data-t="stop" disabled>停止</button>
+                <button type="button" id="export" data-t="export" disabled>WAV 保存</button>
+              </div>
+              <div class="settings">
+                <fieldset class="adjustment" id="mispick-controls" disabled>
+                  <div class="adjustment-label"><label for="mispick" data-t="mispick"></label><output for="mispick" id="mispick-value">0%</output></div>
+                  <input id="mispick" type="range" min="0" max="100" step="1" value="0" data-tip="mispickHint">
+                  <div class="ticks" data-slider="mispick"></div>
+                </fieldset>
+                <div class="effect">
+                  <label for="effect" data-t="effects"></label>
+                  <select id="effect" disabled></select>
+                </div>
+                <fieldset class="adjustment" id="volume-controls">
+                  <div class="adjustment-label"><label for="volume" data-t="volume"></label><output for="volume" id="volume-value">75%</output></div>
+                  <input id="volume" type="range" min="0" max="100" step="1" value="75">
+                  <div class="ticks" data-slider="volume"></div>
+                </fieldset>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer class="footer">
+        <p id="status" role="status" aria-live="polite"></p>
+        <p class="local-note" data-t="local"></p>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
