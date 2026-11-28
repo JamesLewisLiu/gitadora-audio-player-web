@@ -4,6 +4,8 @@ A browser player for local modern GITADORA (M32) audio files. The interface star
 
 Choose a `contents` or `data` folder to browse its song library, or open one or more IFS, BIN, SQ3, and VA3 files. To render a chart opened as individual files, also select its backing track and VA3 bank. The player reads IFS members directly, including playable charts from supplemental sequence archives.
 
+On browsers that support the read-only directory picker, folder selection grants local read access. Other browsers use their built-in folder input, whose confirmation may say “Upload.” The player opens the returned files locally in a Web Worker.
+
 Select a track, then press Play. The controls support seeking, a waveform, four guitar/bass effects, simulated mispicks, volume, and WAV export. The WAV contains the rendered mix at its source sample rate. Files are processed in the browser and can be selected again after a reload.
 
 ## Development

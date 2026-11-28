@@ -22,9 +22,9 @@ export type Tracks = {
   backing: Map<Mode, Asset>;
   drumDefaults?: Asset;
 };
-const pack = /^m(\d{1,9})_(bgm|seq|seq-p0)\.ifs$/i;
+export const pack = /^m(\d{1,9})_(bgm|seq|seq-p0)\.ifs$/i;
 const looseSong = /^(?:[gd](\d{1,9})\.sq3|spu(\d{1,9})[gd]\.va3|bgm(\d{1,9})[a-z_]+\.bin|i(\d{1,9})(?:gf|dm)\.bin)$/i;
-const audioExtension = /\.(bin|va3|sq3)$/i;
+export const audioExtension = /\.(bin|va3|sq3)$/i;
 const pathOrder = (a: string, b: string) => a.toLowerCase().localeCompare(b.toLowerCase(), 'en');
 const split = (file: LocalFile) => /_seq-p0\.ifs$/i.test(file.name);
 export const bankKey = (part: Part): BankKey => part === 0 ? 'd' : 'g';

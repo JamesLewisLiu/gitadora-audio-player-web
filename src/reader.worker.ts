@@ -1,5 +1,6 @@
 import { Bank, chartLabel, decodeBgm, parseCharts, renderMix } from './audio.ts';
 import type { Pcm } from './audio.ts';
+import { collectDirectory } from './directory.ts';
 import { PlayerError, read } from './files.ts';
 import type { Asset } from './files.ts';
 import { canMix, catalog, chartMix, tracksFor } from './library.ts';
@@ -57,7 +58,8 @@ function peaks(pcm: Pcm) {
 
 async function handle(command: Command): Promise<Results[keyof Results]> {
   if (command.name === 'open') {
-    const list = await catalog(command.files, command.directory);
+    const list = 'handle' in command ? await catalog(await collectDirectory(command.handle), true)
+      : await catalog(command.files, command.directory);
     songs = new Map(list.map(song => [song.key, song]));
     selected = sampleBank = sheet = undefined;
     return list.map(({ key, code, title, category }) => ({ key, code, title, category }));

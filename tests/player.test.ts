@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Bank, chartLabel, decodeBgm, parseCharts, renderMix } from '../src/audio.ts';
+import { collectDirectory } from '../src/directory.ts';
 import { isPlaceholder, members, read } from '../src/files.ts';
 import { catalog, tracksFor } from '../src/library.ts';
 import { languages, translate } from '../src/i18n.ts';
@@ -62,6 +63,38 @@ test('single files expose samples or charts while malformed files get typed erro
   await assert.rejects(members(input('bad.ifs', new Uint8Array(20))), { message: 'invalidIfs' });
   await assert.rejects(catalog([], true), { message: 'noFiles' });
   assert.throws(() => parseCharts(new Uint8Array(32)), { message: 'invalidChart' });
+});
+
+test('directory authorization opens the game catalog without reading unrelated files', async () => {
+  function directory(name: string, children: Record<string, FileSystemHandle>): FileSystemDirectoryHandle {
+    return {
+      name, kind: 'directory',
+      async getDirectoryHandle(entry: string) {
+        if (children[entry]?.kind === 'directory') return children[entry];
+        throw new DOMException('Missing test directory', 'NotFoundError');
+      },
+      async *entries() { yield* Object.entries(children); }
+    } as FileSystemDirectoryHandle;
+  }
+  const [bgm, seq, split, titles] = packageFiles();
+  const reads: string[] = [];
+  const handle = (file: typeof bgm) => ({
+    kind: 'file', name: file.name,
+    async getFile() { reads.push(file.name); return file.blob; }
+  } as FileSystemFileHandle);
+  const unrelated = handle(input('unrelated.bin', new Uint8Array(16)));
+  const folders = directory('game', { contents: directory('contents', {
+    data: directory('data', {
+      ifs_pack: directory('ifs_pack', { d000: directory('d000', { [bgm.name]: handle(bgm),
+        [seq.name]: handle(seq), [split.name]: handle(split), [unrelated.name]: unrelated }) }),
+      product: directory('product', { xml: directory('xml', { [titles.name]: handle(titles) }) }),
+      [unrelated.name]: unrelated
+    })
+  }) });
+  const files = await collectDirectory(folders);
+  const songs = await catalog(files, true);
+  assert.equal(songs[0].title, '音色 & 소리');
+  assert.deepEqual(reads.sort(), [bgm.name, seq.name, split.name, titles.name].sort());
 });
 
 test('all five localized choices are in the requested order', () => {

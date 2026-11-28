@@ -7,7 +7,10 @@ export type SongSummary = Pick<Song, 'key' | 'code' | 'title' | 'category'>;
 export type TrackSummary = { key: number; title: string; kind: TrackKind; location: string; guitar: boolean };
 export type TrackOption = { key: number; label: string; notes?: number; playable: boolean; guitar: boolean };
 export type TrackQuery = { song: string; track: number };
-export type Command = { name: 'open'; files: LocalFile[]; directory: boolean }
+export type OpenCommand = { name: 'open' } & (
+  { files: LocalFile[]; directory: boolean } | { handle: FileSystemDirectoryHandle }
+);
+export type Command = OpenCommand
   | { name: 'tracks'; song: string }
   | ({ name: 'options' } & TrackQuery)
   | ({ name: 'render'; option?: number; effect: Effect; wrong: number } & TrackQuery);

@@ -4,7 +4,7 @@ import { effects } from './effects.ts';
 import type { Effect } from './effects.ts';
 import { isLanguage, languages, translate } from './i18n.ts';
 import type { Language, MessageKey } from './i18n.ts';
-import type { Command, Reply, Results, SongSummary, TrackOption, TrackSummary } from './protocol.ts';
+import type { Command, OpenCommand, Reply, Results, SongSummary, TrackOption, TrackSummary } from './protocol.ts';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const language = byId<HTMLSelectElement>('language'), effect = byId<HTMLSelectElement>('effect');
@@ -13,6 +13,10 @@ const volume = byId<HTMLInputElement>('volume'), seek = byId<HTMLInputElement>('
 const songList = byId('song-list'), trackList = byId('track-list'), canvas = byId<HTMLCanvasElement>('waveform');
 const variant = byId<HTMLSelectElement>('variant'), variantRow = byId('variant-row');
 const play = byId<HTMLButtonElement>('play'), stop = byId<HTMLButtonElement>('stop'), save = byId<HTMLButtonElement>('export');
+const pickerWindow = window as Window & {
+  showDirectoryPicker?: (options: { mode: 'read' }) => Promise<FileSystemDirectoryHandle>;
+};
+const readOnlyPicker = window.isSecureContext && pickerWindow.showDirectoryPicker?.bind(window);
 
 function initialLanguage(): Language {
   try {
@@ -163,6 +167,7 @@ function applyLanguage() {
   for (const item of document.querySelectorAll<HTMLElement>('[data-aria]')) item.setAttribute('aria-label', t(item.dataset.aria as MessageKey));
   for (const item of document.querySelectorAll<HTMLElement>('[data-tip]')) item.title = t(item.dataset.tip as MessageKey);
   search.placeholder = t('search');
+  byId('local-note').textContent = t(readOnlyPicker ? 'local' : 'localFallback');
   const currentEffect = effect.value;
   effect.replaceChildren(...effects.map(key => new Option(t(key), key)));
   effect.value = currentEffect || 'off';
@@ -252,7 +257,7 @@ function startAt(point: number) {
   paused = false; playing = true; updateTime(); updateButtons();
 }
 
-async function openFiles(files: File[], directory: boolean) {
+async function openSource(command: OpenCommand) {
   const id = ++revision;
   resetWorker(); resetAudio();
   song = track = undefined;
@@ -261,8 +266,7 @@ async function openFiles(files: File[], directory: boolean) {
   loading = status = 'scanning';
   drawSongs(); drawTracks(); drawVariant(); updateHeading(); updateButtons(); updateStatus();
   try {
-    const result = await query({ name: 'open', directory,
-      files: files.map(file => ({ name: file.name, path: file.webkitRelativePath || file.name, blob: file })) });
+    const result = await query(command);
     if (id !== revision) return;
     songs = result; search.disabled = false;
     loading = status = undefined;
@@ -378,17 +382,30 @@ async function exportWave() {
   status = 'exported'; updateStatus();
 }
 
-function chooseInput(input: HTMLInputElement, trigger: HTMLButtonElement, directory: boolean) {
-  if (directory && !('webkitdirectory' in input)) { trigger.hidden = true; return; }
-  trigger.addEventListener('click', () => input.click());
+function chooseInput(input: HTMLInputElement, directory: boolean) {
   input.addEventListener('change', () => {
     const files = Array.from(input.files ?? []);
     input.value = '';
-    if (files.length) void openFiles(files, directory);
+    if (files.length) void openSource({ name: 'open', directory,
+      files: files.map(file => ({ name: file.name, path: file.webkitRelativePath || file.name, blob: file })) });
   });
 }
-chooseInput(byId('files'), byId('open-files'), false);
-chooseInput(byId('folder'), byId('open-folder'), true);
+const fileInput = byId<HTMLInputElement>('files'), folderInput = byId<HTMLInputElement>('folder');
+const folderButton = byId<HTMLButtonElement>('open-folder');
+chooseInput(fileInput, false);
+chooseInput(folderInput, true);
+byId('open-files').addEventListener('click', () => fileInput.click());
+folderButton.hidden = !readOnlyPicker && !('webkitdirectory' in folderInput);
+folderButton.addEventListener('click', async () => {
+  if (!readOnlyPicker) { folderInput.click(); return; }
+  try {
+    const handle = await readOnlyPicker({ mode: 'read' });
+    await openSource({ name: 'open', handle });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return;
+    status = 'readError'; updateStatus();
+  }
+});
 language.replaceChildren(...languages.map(([id, label]) => new Option(label, id)));
 language.value = locale;
 language.addEventListener('change', () => {
