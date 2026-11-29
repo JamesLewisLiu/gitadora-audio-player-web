@@ -1,6 +1,6 @@
 import './style.css';
 import { waveBlob } from './wav.ts';
-import { effects } from './effects.ts';
+import { effectNames, gfdmEffects, modernEffects } from './effects.ts';
 import type { Effect } from './effects.ts';
 import { isLanguage, languages, translate } from './i18n.ts';
 import type { Language, MessageKey } from './i18n.ts';
@@ -89,7 +89,7 @@ function updateStatus() {
   if (current) {
     const { pcm, stats } = current;
     const parts = [new Intl.NumberFormat(locale).format(pcm.rate) + ' Hz', t(pcm.channels === 1 ? 'mono' : 'stereo')];
-    if (current.effect !== 'off') parts.push(t(current.effect));
+    if (current.effect !== 'off') parts.push(effectNames[current.effect]);
     if (stats) {
       parts.push(...stats.charts.map(chart => chart.label + ' · ' + t('notes', chart.notes)),
         t('hits', stats.hits), t('missing', stats.missing));
@@ -176,9 +176,6 @@ function applyLanguage() {
   for (const item of document.querySelectorAll<HTMLElement>('[data-tip]')) item.title = t(item.dataset.tip as MessageKey);
   search.placeholder = t('search');
   updateSourceNote();
-  const currentEffect = effect.value;
-  effect.replaceChildren(...effects.map(key => new Option(t(key), key)));
-  effect.value = currentEffect || 'off';
   for (const container of document.querySelectorAll<HTMLElement>('[data-slider]')) {
     for (const tick of container.querySelectorAll('button')) {
       tick.setAttribute('aria-label', t(container.dataset.slider as MessageKey) + ' ' + tick.textContent + '%');
@@ -449,6 +446,13 @@ folderButton.addEventListener('click', async () => {
     status = 'readError'; updateStatus();
   }
 });
+effect.append(new Option(effectNames.off, 'off'));
+for (const [label, presets] of [['GITADORA', modernEffects.slice(1)], ['GFDM', gfdmEffects]] as const) {
+  const group = document.createElement('optgroup');
+  group.label = label;
+  group.append(...presets.map(key => new Option(effectNames[key], key)));
+  effect.append(group);
+}
 language.replaceChildren(...languages.map(([id, label]) => new Option(label, id)));
 language.value = locale;
 language.addEventListener('change', () => {

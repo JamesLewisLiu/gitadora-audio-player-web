@@ -1,5 +1,13 @@
-export const effects = ['off', 'chorus', 'delay', 'reverb', 'autoWah'] as const;
-export type Effect = typeof effects[number];
+export const modernEffects = ['off', 'chorus', 'delay', 'reverb', 'autoWah'] as const;
+export const gfdmEffects = ['gfChorus', 'gfDelay', 'gfShortReverb', 'gfLongReverb', 'gfBoost'] as const;
+export type GfdmEffect = typeof gfdmEffects[number];
+export type Effect = typeof modernEffects[number] | GfdmEffect;
+export const isGfdmEffect = (effect: Effect): effect is GfdmEffect => effect.startsWith('gf');
+export const effectNames: Record<Effect, string> = {
+  off: 'Off', chorus: 'Chorus', delay: 'Delay', reverb: 'Reverb', autoWah: 'Auto Wah',
+  gfChorus: 'CHORUS', gfDelay: 'DELAY', gfShortReverb: 'REVERB 1',
+  gfLongReverb: 'REVERB 2', gfBoost: 'GAIN UP'
+};
 export type Tempo = { tick: number; division: number; period: number };
 const nativeRate = 48000;
 const f = Math.fround;
@@ -35,7 +43,7 @@ class WahFilter {
   }
 }
 
-export function applyEffect(mix: Float32Array, guitar: Float32Array, effect: Exclude<Effect, 'off'>, rate: number, tempos: Tempo[]) {
+export function applyEffect(mix: Float32Array, guitar: Float32Array, effect: Exclude<Effect, 'off' | GfdmEffect>, rate: number, tempos: Tempo[]) {
   const scale = (frame: number) => Math.trunc(frame * rate / nativeRate);
   const length = effect === 'chorus' ? 786432 : effect === 'delay' ? 393216 : 768000;
   const ringFrames = effect === 'autoWah' ? 0 : scale(length / 8);
@@ -44,7 +52,7 @@ export function applyEffect(mix: Float32Array, guitar: Float32Array, effect: Exc
   const first = new WahFilter(), second = new WahFilter();
   const feedback = gain(effect === 'chorus' ? 80 : effect === 'delay' ? 50 : 75);
   const level = gain(effect === 'chorus' ? 110 : effect === 'delay' ? 90 : 120);
-  const dryGain = dry[effects.indexOf(effect)], wetGain = wet[effects.indexOf(effect)];
+  const dryGain = dry[modernEffects.indexOf(effect)], wetGain = wet[modernEffects.indexOf(effect)];
   let ring = 0, echoTap = 0, phase = 0, phaseStep = effect === 'chorus' ? 1.5 / rate : 0, countdown = 0;
   const points = tempos.map(tempo => ({ frame: Math.floor(tempo.tick * rate / tempo.division),
     bpm: 60000000 / tempo.period })).sort((a, b) => a.frame - b.frame);

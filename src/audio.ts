@@ -1,7 +1,8 @@
 import { has, PlayerError, read, view } from './files.ts';
 import type { Asset } from './files.ts';
-import { applyEffect } from './effects.ts';
+import { applyEffect, isGfdmEffect } from './effects.ts';
 import type { Effect, Tempo } from './effects.ts';
+import { boostGain, delayAt, GfdmVoiceEffect } from './gfdm-effects.ts';
 import { bankKey } from './library.ts';
 import type { BankKey, Part, Tracks } from './library.ts';
 
@@ -180,6 +181,21 @@ function resample(pcm: Pcm, rate: number, speed: number): Float32Array {
   return output;
 }
 
+function mixGfdmVoice(bus: Float32Array, destination: number, frames: number, count: number, source: Float32Array,
+  channels: number, left: number, right: number, voice: GfdmVoiceEffect, dryFade: number, tailFade: number) {
+  const rightChannel = channels - 1;
+  for (let i = 0; i < frames; i++, destination += 2) {
+    const release = i < count ? (dryFade ? Math.min(1, (count - i) / dryFade) : 1) : 0;
+    const offset = i * channels;
+    const l = voice.process(release ? source[offset] * release : 0, 0);
+    const r = rightChannel ? voice.process(release ? source[offset + rightChannel] * release : 0, rightChannel) : l;
+    voice.advance();
+    const tailRelease = tailFade ? Math.min(1, (frames - i) / tailFade) : 1;
+    bus[destination] += Math.fround(l * left * tailRelease);
+    bus[destination + 1] += Math.fround(r * right * tailRelease);
+  }
+}
+
 export async function renderMix(tracks: Tracks, backing: Asset, parts: Part[], selected: Chart | undefined,
   effect: Effect, wrong: number): Promise<{ pcm: Pcm; stats: MixStats }> {
   const { samples, rate, channels } = decodeBgm(await read(backing)), frames = samples.length / channels;
@@ -190,7 +206,8 @@ export async function renderMix(tracks: Tracks, backing: Asset, parts: Part[], s
   }
   const banks = new Map<BankKey, Bank>(), charts = new Map<BankKey, ReturnType<typeof parseCharts>>();
   const guitarParts = parts.some(part => part !== 0);
-  const guitar = effect !== 'off' && guitarParts ? new Float32Array(mix.length) : undefined;
+  const modern = isGfdmEffect(effect) ? 'off' : effect;
+  const guitar = modern !== 'off' && guitarParts ? new Float32Array(mix.length) : undefined;
   const cache = new Map<Sample, { normal?: Float32Array; wrong?: Float32Array }>();
   let cacheBytes = 0, defaults: Bank | undefined;
   const stats: MixStats = { charts: [], hits: 0, missing: 0 };
@@ -209,7 +226,11 @@ export async function renderMix(tracks: Tracks, backing: Asset, parts: Part[], s
     stats.charts.push({ label: chartLabel(chart), notes: chart.notes.length });
     const bank = banks.get(key)!, bus = part !== 0 && guitar ? guitar : mix;
     const roll = part !== 0 && wrong > 0 ? pickRoll(chart.notes.length * 397 ^ part * 31 ^ chart.difficulty) : undefined;
-    for (const note of chart.notes) {
+    const voice = part !== 0 && isGfdmEffect(effect) && effect !== 'gfBoost' ? new GfdmVoiceEffect(effect, rate) : undefined;
+    const fade = Math.max(1, Math.floor(rate / 1000));
+    const tempos = voice && effect === 'gfDelay' ? [...charts.get(key)!.tempos].sort((a, b) => a.tick / a.division - b.tick / b.division) : [];
+    const notes = voice ? [...chart.notes].sort((a, b) => a.tick - b.tick) : chart.notes;
+    for (const [index, note] of notes.entries()) {
       const frame = Math.floor(note.tick * rate / chart.division);
       if (frame >= frames) continue;
       let owner = bank, sample = owner.find(note.id);
@@ -231,16 +252,30 @@ export async function renderMix(tracks: Tracks, backing: Asset, parts: Part[], s
           cacheBytes += source.byteLength;
         }
       }
-      let count = Math.min(source.length / sample.channels, frames - frame);
+      const natural = source.length / sample.channels;
+      let count = Math.min(natural, frames - frame);
       if (part !== 0 && note.duration) count = Math.min(count, mispick
         ? Math.floor(Math.floor(1000 * note.duration / chart.division) * rate / 1000)
         : Math.floor(note.duration * rate / chart.division));
-      const gain = sample.volume * Math.min(note.volume, 127) / (127 * 127);
+      let gain = sample.volume * Math.min(note.volume, 127) / (127 * 127);
+      if (part !== 0 && effect === 'gfBoost') gain = boostGain(gain);
       const left = Math.fround(gain * Math.min(1, (127 - sample.pan) / 63));
       const right = Math.fround(gain * Math.min(1, sample.pan / 64));
-      for (let i = 0, destination = frame * 2; i < count; i++, destination += 2) {
-        bus[destination] += Math.fround(source[i * sample.channels] * left);
-        bus[destination + 1] += Math.fround(source[i * sample.channels + sample.channels - 1] * right);
+      if (voice) {
+        if (count && gain) {
+          const tail = voice.beginNote(sample.channels, effect === 'gfDelay' ? delayAt(note.tick / chart.division, tempos) : 0);
+          const next = notes[index + 1];
+          const retrigger = next ? Math.floor(next.tick * rate / chart.division) - frame : Infinity;
+          // Preserve the SQ3 note duration and cut only the feedback tail on a new trigger.
+          const voiceFrames = Math.max(count, Math.min(frames - frame, retrigger, count + tail));
+          mixGfdmVoice(bus, frame * 2, voiceFrames, count, source, sample.channels, left, right, voice,
+            count < natural ? fade : 0, voiceFrames > count && voiceFrames === retrigger ? fade : 0);
+        }
+      } else {
+        for (let i = 0, destination = frame * 2; i < count; i++, destination += 2) {
+          bus[destination] += Math.fround(source[i * sample.channels] * left);
+          bus[destination + 1] += Math.fround(source[i * sample.channels + sample.channels - 1] * right);
+        }
       }
       stats.hits++;
       if (mispick) misses++;
@@ -248,7 +283,7 @@ export async function renderMix(tracks: Tracks, backing: Asset, parts: Part[], s
   }
   if (!stats.hits) throw new PlayerError('noSamples');
   if (wrong > 0 && guitarParts) stats.wrong = misses;
-  if (guitar && effect !== 'off') applyEffect(mix, guitar, effect, rate, charts.get('g')?.tempos ?? []);
+  if (guitar && modern !== 'off') applyEffect(mix, guitar, modern, rate, charts.get('g')?.tempos ?? []);
   let peak = 32767;
   for (const sample of mix) peak = Math.max(peak, Math.abs(sample));
   const normalize = Math.fround(32767 / peak), output = new Int16Array(mix.length);

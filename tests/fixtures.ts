@@ -37,7 +37,7 @@ export function bank(marker = 'GDXG', id = 7) {
   return bytes;
 }
 
-type ChartData = { part: number; level: number; ticks: number[]; id?: number };
+type ChartData = { part: number; level: number; ticks: number[]; id?: number; duration?: number };
 export function sq3(entries: ChartData[]) {
   const length = entries.reduce((sum, item) => sum + 48 + 64 * item.ticks.length, 32);
   const bytes = new Uint8Array(length), data = new DataView(bytes.buffer);
@@ -60,7 +60,7 @@ export function sq3(entries: ChartData[]) {
       data.setUint32(p, tick, true);
       bytes[p + 4] = 0x10;
       data.setUint32(p + 32, item.id ?? 7, true);
-      data.setUint32(p + 36, 50, true);
+      data.setUint32(p + 36, item.duration ?? 50, true);
       bytes[p + 45] = 127;
     }
     offset += size;
